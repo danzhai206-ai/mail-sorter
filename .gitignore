@@ -9,3 +9,7 @@ token.json
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# 手元だけで使うもの（アプリの動作に関係ない）
+.impeccable/
+学習ガイド.html
