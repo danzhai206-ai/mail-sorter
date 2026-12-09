@@ -168,10 +168,17 @@ def get_rule(rule_id: int) -> dict | None:
     return _rule_to_dict(row) if row else None
 
 
+def _make_room(conn, position: int, rule_id: int | None = None) -> None:
+    """position 番から後ろのルールを1つずつ後ろにずらす。同じ番号が並ぶと古いルールが先になってしまうため。"""
+    conn.execute("UPDATE rules SET position = position + 1 WHERE position >= ? AND id IS NOT ?", (position, rule_id))
+
+
 def _insert_rule(conn, name: str, level: str, conditions: dict, position: int | None, enabled: bool) -> int:
     if position is None:
         # 順番の指定が無ければ一番最後に追加する
         position = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM rules").fetchone()[0]
+    else:
+        _make_room(conn, position)
     now = _now()
     cur = conn.execute(
         """INSERT INTO rules (name, level, position, conditions, enabled, created_at, updated_at)
@@ -191,6 +198,8 @@ def update_rule(rule_id: int, name: str, level: str, conditions: dict,
                 position: int | None = None, enabled: bool = True) -> dict | None:
     """ルールを丸ごと置き換える。見つからなければ None。position を省略すると今の順番のまま。"""
     with connect() as conn:
+        if position is not None:
+            _make_room(conn, position, rule_id)
         cur = conn.execute(
             """UPDATE rules SET name = ?, level = ?, position = COALESCE(?, position),
                                 conditions = ?, enabled = ?, updated_at = ?

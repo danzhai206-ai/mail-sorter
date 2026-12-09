@@ -221,3 +221,20 @@ def test_rules_api_crud():
     assert client.delete(f"/api/rules/{rule['id']}").status_code == 404
     assert client.get(f"/api/rules/{rule['id']}").status_code == 404
     assert client.put("/api/rules/99999", json={"name": "x", "level": "high", "from_contains": ["a"]}).status_code == 404
+
+
+def test_rule_position_puts_rule_first():
+    """position: 1 で追加・更新したルールは、もとの1番より先に調べられる。"""
+    from app.web import app
+    client = TestClient(app)
+    first_before = db.list_rules()[0]["id"]
+
+    new = client.post("/api/rules", json={"name": "家族", "level": "high", "position": 1, "from_contains": ["fam@x.example"]}).json()
+    assert db.list_rules()[0]["id"] == new["id"]
+    assert db.list_rules()[1]["id"] == first_before  # もとの1番は2番目にずれる
+
+    # 更新でも同じ。もとの1番を position 1 に戻すと、また先頭になる
+    old = db.get_rule(first_before)
+    body = {k: v for k, v in old.items() if k not in ("id", "position")} | {"position": 1}
+    assert client.put(f"/api/rules/{first_before}", json=body).status_code == 200
+    assert db.list_rules()[0]["id"] == first_before
